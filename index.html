@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مدرب الكتابة بالعربي | Arabic Typing Trainer</title>
+<style>
+*{box-sizing:border-box}body{font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;margin:0;background:#f7f7f5;color:#1c1c1a;line-height:1.8}
+header{background:#fff;border-bottom:1px solid #e5e5e0;padding:24px 16px;text-align:center}
+h1{margin:0 0 6px;font-size:1.6rem}header p{margin:0;color:#666}
+main{max-width:820px;margin:0 auto;padding:20px 16px 40px}
+.card{background:#fff;border:1px solid #e5e5e0;border-radius:12px;padding:18px;margin-bottom:16px}
+.lessons{display:flex;gap:8px;flex-wrap:wrap}
+.lessons button{padding:7px 16px;border:1px solid #ccc;background:#fff;border-radius:999px;cursor:pointer;font-size:.95rem}
+.lessons button.active{background:#0b6e4f;color:#fff;border-color:#0b6e4f}
+#target{font-size:1.5rem;line-height:2.2;background:#fbfbf9;border:1px solid #eee;border-radius:12px;padding:16px;min-height:110px}
+#target .ok{color:#0b6e4f}#target .bad{color:#b3261e;background:#fbe9e7}
+#target .cur{border-bottom:3px solid #b7791f}
+#input{width:100%;padding:12px 14px;font-size:1.2rem;border:1px solid #ccc;border-radius:10px;margin-top:14px;font-family:inherit}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-top:14px}
+.stat{background:#eef6f1;border:1px solid #cfe6d8;border-radius:12px;padding:12px;text-align:center}
+.stat b{display:block;font-size:1.5rem;color:#0b6e4f}.stat span{color:#666;font-size:.9rem}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+button{padding:9px 18px;border:0;border-radius:10px;background:#0b6e4f;color:#fff;font-size:1rem;cursor:pointer}
+button.ghost{background:#fff;color:#0b6e4f;border:1px solid #0b6e4f}
+#done{font-weight:700;color:#0b6e4f}footer{text-align:center;color:#888;padding:20px;font-size:.9rem}
+</style>
+</head>
+<body>
+<header>
+<h1>⌨️ مدرب الكتابة بالعربي</h1>
+<p>تدرّب على الكتابة السريعة بالعربية واعرف سرعتك ودقتك — يعمل بدون إنترنت</p>
+</header>
+<main>
+<section class="card">
+<h2>اختر درساً</h2>
+<div class="lessons" id="lessons"></div>
+</section>
+<section class="card">
+<div id="target"></div>
+<input id="input" type="text" placeholder="ابدأ الكتابة هنا… يبدأ التوقيت مع أول حرف" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+<div class="grid">
+<div class="stat"><b id="wpm">0</b><span>كلمة / دقيقة</span></div>
+<div class="stat"><b id="acc">100%</b><span>الدقة</span></div>
+<div class="stat"><b id="time">0</b><span>الثواني</span></div>
+<div class="stat"><b id="prog">0%</b><span>التقدم</span></div>
+</div>
+<p id="done"></p>
+<div class="row">
+<button id="restart">إعادة الدرس</button>
+<button id="next" class="ghost">الدرس التالي</button>
+</div>
+</section>
+</main>
+<footer>مشروع مفتوح المصدر من الأستاذ أسامة أونور — رخصة MIT</footer>
+<script>
+const LESSONS=[
+ {name:'حروف الصف الأساسي',text:'شسيب لاتنم كمنت شسيب لاتنم كمنت بيت كتاب سلم بنت كتبت سكنت'},
+ {name:'كلمات قصيرة',text:'العلم نور والجهل ظلام من جد وجد ومن زرع حصد الوقت كالسيف'},
+ {name:'جمل بسيطة',text:'ذهب الطالب الى المدرسة في الصباح الباكر وحمل حقيبته على ظهره'},
+ {name:'عن السودان',text:'السودان بلد واسع يجري فيه نهر النيل وتقع بورتسودان على ساحل البحر الاحمر'},
+ {name:'تقنية',text:'تطورت الحواسيب بسرعة كبيرة واصبح الانترنت جزءا اساسيا من حياتنا اليومية في العمل والتعليم'},
+ {name:'نص طويل',text:'ان تعلم الكتابة السريعة مهارة مهمة لكل طالب ومعلم فهي توفر الوقت وتساعد على انجاز الاعمال بدقة وسرعة ومع التدريب اليومي تتحسن السرعة تدريجيا'}
+];
+const $=id=>document.getElementById(id);
+let lesson=0,startTime=null,timer=null,finished=false;
+const lessonsBox=$('lessons');
+LESSONS.forEach((l,i)=>{
+  const b=document.createElement('button');b.textContent=(i+1)+'. '+l.name;
+  b.onclick=()=>{lesson=i;reset();};
+  lessonsBox.appendChild(b);
+});
+function reset(){
+  clearInterval(timer);startTime=null;finished=false;
+  $('input').value='';$('done').textContent='';
+  [...lessonsBox.children].forEach((b,i)=>b.classList.toggle('active',i===lesson));
+  draw();stats(0,0,0);$('input').focus();
+}
+function draw(){
+  const text=LESSONS[lesson].text,typed=$('input').value;
+  $('target').innerHTML=[...text].map((ch,i)=>{
+    let cls='';
+    if(i<typed.length)cls=typed[i]===ch?'ok':'bad';
+    else if(i===typed.length)cls='cur';
+    return `<span class="${cls}">${ch===' '?'&nbsp;':ch}</span>`;
+  }).join('');
+}
+function stats(wpm,acc,sec){
+  $('wpm').textContent=wpm;$('acc').textContent=acc+'%';$('time').textContent=sec;
+  const text=LESSONS[lesson].text;
+  $('prog').textContent=Math.min(100,Math.round($('input').value.length/text.length*100))+'%';
+}
+function update(){
+  const text=LESSONS[lesson].text,typed=$('input').value;
+  if(!startTime&&typed.length){
+    startTime=Date.now();
+    timer=setInterval(update,250);
+  }
+  draw();
+  if(!startTime){stats(0,100,0);return;}
+  const sec=Math.max(1,Math.round((Date.now()-startTime)/1000));
+  let correct=0;for(let i=0;i<typed.length;i++)if(typed[i]===text[i])correct++;
+  const acc=typed.length?Math.round(correct/typed.length*100):100;
+  const wpm=Math.round((correct/5)/((Date.now()-startTime)/60000));
+  stats(wpm,acc,sec);
+  if(typed.length>=text.length&&!finished){
+    finished=true;clearInterval(timer);
+    $('done').textContent=`🎉 أنهيت الدرس! سرعتك ${wpm} كلمة/دقيقة ودقتك ${acc}% في ${sec} ثانية.`;
+  }
+}
+$('input').addEventListener('input',update);
+$('restart').onclick=reset;
+$('next').onclick=()=>{lesson=(lesson+1)%LESSONS.length;reset();};
+reset();
+</script>
+</body>
+</html>
